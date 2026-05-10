@@ -1,39 +1,45 @@
-# services.py
-from typing import List, Optional
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
-from sqlalchemy.exc import NoResultFound
+from sqlalchemy.orm import Session
+from . import models, schemas
 
-from .models import Server
-from .schemas import ServerCreate, ServerUpdate, ServerInDB
+class ServerService:
+    @staticmethod
+    async def create_server(db: Session, server: schemas.ServerCreate):
+        db_server = models.Server(**server.dict())
+        db.add(db_server)
+        db.commit()
+        db.refresh(db_server)
+        return db_server
 
-async def get_server(db: AsyncSession, server_id: int) -> Server:
-    result = await db.execute(select(Server).where(Server.id == server_id))
-    server = result.scalar_one_or_none()
-    if not server:
-        raise NoResultFound(f"Server {server_id} not found")
-    return server
+    @staticmethod
+    async def list_servers(db: Session):
+        return db.query(models.Server).all()
 
-async def get_servers(db: AsyncSession, skip: int = 0, limit: int = 100) -> List[Server]:
-    result = await db.execute(select(Server).offset(skip).limit(limit))
-    return result.scalars().all()
+    @staticmethod
+    async def get_server(db: Session, server_id: int):
+        server = db.query(models.Server).filter(models.Server.id == server_id).first()
+        if not server:
+            raise Exception("Server not found")
+        return server
 
-async def create_server(db: AsyncSession, server_in: ServerCreate) -> Server:
-    server = Server(**server_in.dict())
-    db.add(server)
-    await db.commit()
-    await db.refresh(server)
-    return server
+    @staticmethod
+    async def update_server(db: Session, server_id: int, server: schemas.ServerCreate):
+        db_server = db.query(models.Server).filter(models.Server.id == server_id).first()
+        if not db_server:
+            raise Exception("Server not found")
+        for key, value in server.dict().items():
+            setattr(db_server, key, value)
+        db.commit()
+        db.refresh(db_server)
+        return db_server
 
-async def update_server(db: AsyncSession, server_id: int, server_in: ServerUpdate) -> Server:
-    server = await get_server(db, server_id)
-    for field, value in server_in.dict(exclude_unset=True).items():
-        setattr(server, field, value)
-    await db.commit()
-    await db.refresh(server)
-    return server
+    @staticmethod
+    async def delete_server(db: Session, server_id: int):
+        db_server = db.query(models.Server).filter(models.Server.id == server_id).first()
+        if not db_server:
+            raise Exception("Server not found")
+        db.delete(db_server)
+        db.commit()
 
-async def delete_server(db: AsyncSession, server_id: int) -> None:
-    server = await get_server(db, server_id)
-    await db.delete(server)
-    await db.commit()
+class MonitoringService:
+    # Placeholder for SNMP collection logic
+    pass
